@@ -130,7 +130,9 @@ export function renderConversation(transcript: string, focusId?: string, context
 
 function mdPath(p: unknown, cwd?: string): string {
   if (typeof p !== 'string') return '';
-  const rel = cwd && p.startsWith(cwd + '/') ? p.slice(cwd.length + 1) : p;
+  // Transcripts keep the separators of the OS Claude Code ran on, not ours.
+  const inCwd = cwd && (p.startsWith(cwd + '/') || p.startsWith(cwd + '\\'));
+  const rel = inCwd ? p.slice(cwd.length + 1) : p;
   return `\`${rel}\``;
 }
 

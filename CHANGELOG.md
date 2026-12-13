@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Windows: find transcripts and edits even though VS Code lowercases the drive letter (`c:\`) that Claude Code records as `C:\`. File paths are compared case-insensitively on Windows.
+- Windows: the conversation view shows file paths relative to the session folder, as on macOS and Linux.
 
 ## 0.1.0 (2026-11-08)
 

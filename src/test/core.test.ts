@@ -254,6 +254,13 @@ test('renderConversation focuses on the edit and shows its diff', () => {
   assert.match(md, /6 earlier prompts not shown/);
 });
 
+test('renderConversation shows paths relative to a Windows cwd', () => {
+  const { base } = tmpProjects();
+  const t = new Transcript('s12', 'C:\\repo').prompt('fix it').tool('w', 'Edit', { file_path: 'C:\\repo\\src\\a.ts', old_string: 'a', new_string: 'b' });
+  const md = renderConversation(write(base, 'C:\\repo', 's12', t), 'w', 1);
+  assert.match(md, /`Edit` `src\\a\.ts`/);
+});
+
 test('model names and relative time', () => {
   assert.equal(modelName('claude-opus-4-1-20250805'), 'Opus 4.1');
   assert.equal(modelName('claude-sonnet-4-20250514'), 'Sonnet 4');

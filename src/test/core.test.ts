@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { TranscriptParser, encodeProjectPath, findTranscripts, parseTranscript, promptText } from '../core/transcripts';
+import { TranscriptParser, encodeProjectPath, findTranscripts, parseTranscript, pathKey, promptText } from '../core/transcripts';
 import { addedLines, attribute, isTrivial, stats } from '../core/attribution';
 import { TranscriptIndex } from '../core/index';
 import { modelName, relativeTime, renderConversation } from '../core/render';
@@ -216,6 +216,27 @@ test('index reads appended entries incrementally and maps edits to files', async
   assert.deepEqual(idx.editsFor(file).map((e) => e.prompt?.text), ['create a.ts', 'add b']);
   assert.deepEqual(idx.filesUnder(root), [file]);
   assert.equal(idx.session('s9')?.cwd, root);
+});
+
+test('matches transcripts and files whatever the case of the path (Windows drive letters)', async () => {
+  // Claude Code on Windows records "C:\repo" (project dir "C--repo"); VS Code reports "c:\repo".
+  const { base, root } = tmpProjects();
+  const upper = path.join(root, 'Repo');
+  const file = path.join(upper, 'a.ts');
+  write(base, upper, 's11', new Transcript('s11', upper).prompt('create a.ts').tool('w1', 'Write', { file_path: file, content: 'x' }));
+  const lower = upper.toLowerCase();
+  assert.equal(findTranscripts(lower, base).length, 1);
+  assert.equal(pathKey(file.toUpperCase(), true), pathKey(file.toLowerCase(), true));
+  assert.notEqual(pathKey(file.toUpperCase(), false), pathKey(file.toLowerCase(), false));
+
+  const idx = new TranscriptIndex(base, true);
+  await idx.refresh([lower]);
+  assert.equal(idx.editsFor(file.toLowerCase()).length, 1);
+  assert.deepEqual(idx.filesUnder(lower), [file], 'keeps the path as Claude Code wrote it');
+  const exact = new TranscriptIndex(base, false);
+  await exact.refresh([lower]);
+  assert.equal(exact.editsFor(file.toLowerCase()).length, 0, 'case-sensitive file systems keep exact matching');
+  assert.equal(exact.editsFor(file).length, 1);
 });
 
 test('renderConversation focuses on the edit and shows its diff', () => {

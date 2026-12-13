@@ -59,6 +59,15 @@ export function encodeProjectPath(p: string): string {
 }
 
 /**
+ * Key for comparing file paths. Windows paths are case-insensitive, and VS Code
+ * lowercases the drive letter ("c:\repo") while Claude Code records it as typed ("C:\repo").
+ */
+export function pathKey(p: string, caseInsensitive = process.platform === 'win32'): string {
+  const r = path.resolve(p);
+  return caseInsensitive ? r.toLowerCase() : r;
+}
+
+/**
  * Transcript files that may contain edits to files under `folder`: sessions started
  * in the folder, in a subfolder, or in a parent folder.
  */
@@ -69,12 +78,16 @@ export function findTranscripts(folder: string, base = path.join(claudeDir(), 'p
   } catch {
     return [];
   }
-  const enc = encodeProjectPath(path.resolve(folder));
+  // Case-insensitive: the drive letter's case differs between VS Code and Claude Code on
+  // Windows. On other systems this can only add a few unrelated transcripts, whose edits
+  // are then matched to files by exact path.
+  const enc = encodeProjectPath(path.resolve(folder)).toLowerCase();
   const out: string[] = [];
-  for (const d of dirs) {
+  for (const name of dirs) {
+    const d = name.toLowerCase();
     const related = enc === d || enc.startsWith(d + '-') || d.startsWith(enc + '-');
     if (!related) continue;
-    const dir = path.join(base, d);
+    const dir = path.join(base, name);
     for (const f of safeReaddir(dir)) {
       if (f.endsWith('.jsonl')) out.push(path.join(dir, f));
       const sub = path.join(dir, f, 'subagents');

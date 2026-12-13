@@ -2,7 +2,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Edit, Session, TranscriptParser, claudeDir, findTranscripts } from './transcripts';
+import { Edit, Session, TranscriptParser, claudeDir, findTranscripts, pathKey } from './transcripts';
 
 interface Entry {
   parser: TranscriptParser;
@@ -14,10 +14,14 @@ const CHUNK = 4 * 1024 * 1024;
 
 export class TranscriptIndex {
   private entries = new Map<string, Entry>();
+  /** Edits per file, keyed by pathKey(). */
   private byFile = new Map<string, Edit[]>();
   private sessions = new Map<string, Session>();
 
-  constructor(private readonly projectsDir = path.join(claudeDir(), 'projects')) {}
+  constructor(
+    private readonly projectsDir = path.join(claudeDir(), 'projects'),
+    private readonly caseInsensitive = process.platform === 'win32',
+  ) {}
 
   get transcriptCount(): number {
     return this.entries.size;
@@ -80,15 +84,16 @@ export class TranscriptIndex {
       const { session, edits } = parser.result();
       if (!parser.file.includes(`${path.sep}subagents${path.sep}`) || !this.sessions.has(session.id)) this.sessions.set(session.id, session);
       for (const ed of edits) {
-        let arr = this.byFile.get(ed.file);
-        if (!arr) this.byFile.set(ed.file, (arr = []));
+        const key = pathKey(ed.file, this.caseInsensitive);
+        let arr = this.byFile.get(key);
+        if (!arr) this.byFile.set(key, (arr = []));
         arr.push(ed);
       }
     }
   }
 
   editsFor(file: string): Edit[] {
-    return this.byFile.get(path.resolve(file)) ?? [];
+    return this.byFile.get(pathKey(file, this.caseInsensitive)) ?? [];
   }
 
   session(id: string): Session | undefined {
@@ -97,7 +102,7 @@ export class TranscriptIndex {
 
   /** Files that have at least one AI edit, under `folder`. */
   filesUnder(folder: string): string[] {
-    const root = path.resolve(folder) + path.sep;
-    return [...this.byFile.keys()].filter((f) => f.startsWith(root));
+    const root = pathKey(folder, this.caseInsensitive) + path.sep;
+    return [...this.byFile].filter(([key]) => key.startsWith(root)).map(([, edits]) => edits[0].file);
   }
 }

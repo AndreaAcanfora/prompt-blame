@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Windows: find transcripts and edits even though VS Code lowercases the drive letter (`c:\`) that Claude Code records as `C:\`. File paths are compared case-insensitively on Windows.
+
 ## 0.1.0 (2026-11-08)
 
 First release.
